@@ -2,8 +2,38 @@
 
 > **文档版本**: v1.6.0
 > **创建时间**: 2026-10-13
-> **更新时间戳**: 2026-11-14
+> **更新时间戳**: 2026-11-23
 > **说明**: 本文件归档所有已完成的任务项与历史更新说明，从 [`tasks.md`](./tasks.md) 迁移而来，保留验收结论与交付物位置，便于追溯。
+
+---
+
+## 2026-11-23 归档批次（代码侧子交付，任务本体仍在 tasks.md）
+
+> 本批次仅归档**代码侧子交付物**，不表示 QA-008 / QA-009 任务整体完成——两项的验收均依赖外部资源（CI 授权 / staging 环境），任务本体保留在 [`tasks.md`](./tasks.md)。
+
+### QA-008 代码侧：E2E CI 工作流骨架
+
+| 项 | 内容 |
+|----|------|
+| 优先级 | P2 |
+| 完成日期 | 2026-11-23 |
+| 交付物 | `.github/workflows/e2e.yml` |
+
+**实现要点**：`workflow_dispatch` + 工作日夜间定时（UTC 18:00）；未配置 `vars.E2E_RUNNER` 时不创建 Job（手动触发始终放行）；配置后 checkout + setup-node + `npm ci` + `npm run test:e2e`，报告以 Artifact 归档 7 天。因微信开发者工具无官方 Linux CI 镜像，工作流要求 self-hosted Windows/macOS Runner，`E2E_CLI_PATH` 由 Secrets 注入。
+
+**验收结论**：工作流语法与触发/跳过条件已就位；真实四套件运行待外部 CI Runner 授权后验证。
+
+### QA-009 代码侧：staging 负载与缓存演练脚本
+
+| 项 | 内容 |
+|----|------|
+| 优先级 | P2 |
+| 完成日期 | 2026-11-23 |
+| 交付物 | `SutWxApp/scripts/load-test.js`、`SutWxApp/package.json` 的 `test:load` 脚本 |
+
+**实现要点**：纯 Node（http/https 内置模块，无第三方依赖）；参数 `--base-url` / `--requests` / `--concurrency` / `--path` / `--output`；并发队列统计状态码分布、P50/P95/P99 延迟、`Cache-Control` 响应头与 `X-RateLimit-Limit/Remaining/Reset`；输出 JSON 基线报告，存在网络错误或 ≥400 状态码时以非 0 退出便于 CI 识别。脚本仅做测量，不修改服务端状态。
+
+**验收结论**：无参数时用 `http://127.0.0.1:59999` 实跑，正确输出 4 次失败请求的 JSON 报告并以非 0 退出；真实缓存命中率与限频基线待 staging 就绪后记录。
 
 ---
 

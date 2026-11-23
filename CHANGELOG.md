@@ -6,6 +6,18 @@
 
 暂无未发布变更；已发布内容见下方版本条目。
 
+## [3.5.19] - 2026-11-23
+
+### Added
+
+- **QA-009 负载演练脚本**：新增 `SutWxApp/scripts/load-test.js`（纯 Node 无依赖），按并发数请求指定端点，统计状态码、P50/P95/P99 延迟、缓存头与 `X-RateLimit-*` 行为并输出 JSON 基线报告；`npm run test:load` 为入口。脚本仅做测量，需在 staging 执行。
+- **QA-008 E2E CI 骨架**：新增 `.github/workflows/e2e.yml`，夜间定时 + 手动触发运行四套件并归档报告；未配置 self-hosted Runner（`vars.E2E_RUNNER`）时不创建 Job，避免空跑。微信开发者工具无官方 Linux CI 镜像，真机 CI 仍需外部授权。
+
+### Changed
+
+- **任务状态更新**：`docs/tasks.md` 核对后确认 12 项剩余任务均无整体完成项（验收全部依赖 AppID / 备案 / 商户号 / 真机 / CI 授权等外部资源）；QA-008 / QA-009 的代码侧准备完成并归档至 `docs/tasks-done.md`，任务本体保留在 `tasks.md` 待外部条件。
+- 版本同步 3.5.18 → 3.5.19（两个 `package.json`、`package-lock.json`、`app.js`、README 徽章、`docs/tasks.md`、CHANGELOG；插件保持 0.7.1）。
+
 ## [3.5.18] - 2026-11-14
 
 ### Changed
@@ -949,5 +961,6 @@
 - 基础原型设计
 ---
 
-[Unreleased]: https://github.com/sutchan/SutWxApp/compare/v3.5.18...HEAD
+[Unreleased]: https://github.com/sutchan/SutWxApp/compare/v3.5.19...HEAD
+[3.5.19]: https://github.com/sutchan/SutWxApp/compare/v3.5.18...v3.5.19
 [3.5.13]: https://github.com/sutchan/SutWxApp/compare/v3.5.12...v3.5.13

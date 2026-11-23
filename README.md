@@ -1,6 +1,6 @@
 # 苏铁 SutWxApp - 微信小程序 × WordPress 电商桥接方案
 
-![版本](https://img.shields.io/badge/version-3.5.18-blue)
+![版本](https://img.shields.io/badge/version-3.5.19-blue)
 ![设计风格](https://img.shields.io/badge/design-Apple%20Style-green)
 ![CI](https://github.com/sutchan/SutWxApp/actions/workflows/ci.yml/badge.svg)
 
@@ -17,7 +17,7 @@
 
 | 组件 | 路径 | 说明 | 版本 |
 |------|------|------|------|
-| 小程序端 | `SutWxApp/` | Apple 极简风格商城，原生小程序框架（WXML / WXSS / JS） | 3.5.18 |
+| 小程序端 | `SutWxApp/` | Apple 极简风格商城，原生小程序框架（WXML / WXSS / JS） | 3.5.19 |
 | 插件端 | `sutwx-app-api/` | headless REST API 插件，桥接 WP / WooCommerce 与小程序 | 0.7.1 |
 
 小程序详细规范见 [`docs/`](docs/README.md)；插件说明见 [`sutwx-app-api/readme.txt`](sutwx-app-api/readme.txt) 与开发计划 [`docs/wordpress-plugin/DEVELOPMENT_PLAN.md`](docs/wordpress-plugin/DEVELOPMENT_PLAN.md)。
