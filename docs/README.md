@@ -1,7 +1,8 @@
 # 苏铁微信小程序 (SutWxApp) 文档索引
 
-> **文档版本**: v2.1.2
-> **更新时间戳**: 2026-11-14
+> **文档版本**: v2.2.0
+> **更新时间戳**: 2026-11-25
+> **对齐版本**: 小程序 `3.5.20` · WordPress 插件 `0.7.1`
 > **说明**: 本目录存放项目全部规范文档与任务清单。本文件是**文档体系入口**；工程规范以 `specs/development/spec.md` 为准，术语以 `GLOSSARY.md` 为准。
 
 ---
@@ -13,15 +14,20 @@ docs/
 ├── README.md                # 本文件：文档索引与维护规则
 ├── AGENTS.md                # 贡献与 AI 助手指南（仓库地图、命令、红线、排障）
 ├── GLOSSARY.md              # 术语表（统一叫法，避免一词多义）
-├── PROJECT_OVERVIEW.md      # 项目全景（面向新成员的第一读物）
-├── 项目概述.md              # 简版项目概述（历史保留文件）
-├── tasks.md                 # 未完成任务清单（12 项 + 上线门禁）
+├── PROJECT_OVERVIEW.md      # 项目概述（背景/目标/技术栈选型/架构设计）
+├── 项目概述.md              # 历史兼容入口（已归并至 PROJECT_OVERVIEW.md）
+├── INSTALL.md               # 安装部署（环境依赖/配置/多环境/验证）
+├── FAQ.md                   # 常见问题与故障排除
+├── OPTIMIZATION.md          # 优化建议与未来展望（标准化格式）
+├── DOC_REVIEW_CHANGES.md    # 文档审查变更清单（逐文档原因与待确认项）
+├── tasks.md                 # 未完成任务清单（23 项 + 责任人/计划完成时间 + 上线门禁）
 ├── tasks-done.md            # 已完成任务、更新说明与评估快照归档
 ├── wordpress-plugin/        # WordPress 插件开发计划
 │   └── DEVELOPMENT_PLAN.md
 ├── screenshots/             # README 引用的界面截图
 └── specs/                   # 规范文档（按主题分目录）
     ├── api/                 # 接口契约（端点、请求/响应、错误码）
+    │   └── openapi.yaml     # OpenAPI 3.0.3 机器契约（24 端点 + DTO + 示例）
     ├── architecture/        # 架构设计（分层、模块边界、数据流）
     ├── backend/             # WordPress 插件规范（目录、路由、部署）
     ├── data/                # 数据模型（DTO 字段、状态机、映射规则）
@@ -40,11 +46,12 @@ docs/
 
 | 角色 | 建议顺序 |
 |------|---------|
-| 新加入的开发者 | `PROJECT_OVERVIEW.md` → `AGENTS.md` → `specs/development/spec.md` → `specs/architecture/spec.md` |
-| 改小程序前端 | `specs/development/spec.md` → `specs/features/spec.md` → `specs/api/spec.md` → `specs/design/spec.md` |
-| 改 WordPress 插件 | `specs/development/spec.md` → `specs/backend/spec.md` → `specs/data/spec.md` → `specs/api/spec.md` |
-| 做发布准备 | `tasks.md` → `specs/ops/spec.md` → `specs/development/spec.md` |
-| 排查线上问题 | `AGENTS.md` 排障速查 → `specs/ops/spec.md` → `specs/testing/spec.md` |
+| 新加入的开发者 | `PROJECT_OVERVIEW.md` → `INSTALL.md` → `AGENTS.md` → `specs/development/spec.md` → `specs/architecture/spec.md` |
+| 改小程序前端 | `specs/development/spec.md` → `specs/features/spec.md`（业务流程图）→ `specs/api/openapi.yaml` → `specs/design/spec.md` |
+| 改 WordPress 插件 | `specs/development/spec.md` → `specs/backend/spec.md` → `specs/data/spec.md` → `specs/api/openapi.yaml` |
+| 做发布准备 | `tasks.md`（责任人/计划时间）→ `INSTALL.md` → `specs/ops/spec.md` |
+| 排查线上问题 | `FAQ.md` → `AGENTS.md` 排障速查 → `specs/ops/spec.md` |
+| 了解改进方向 | `OPTIMIZATION.md`（问题/方案/预期/优先级）→ `tasks.md` OPT-* |
 
 ---
 
@@ -53,7 +60,11 @@ docs/
 | 文档 | 文件 | 内容要点 |
 |------|------|---------|
 | **工程规范** | `specs/development/spec.md` | 环境、目录组织、命名、编码风格、提交、分支、审查、测试、CI/CD、版本、文档管理 |
-| 接口契约 | `specs/api/spec.md` | URL 结构、状态码、JWT 与归属校验、响应包络、端点清单、错误码、分页约定 |
+| 项目概述 | `PROJECT_OVERVIEW.md` | 背景、目标、技术栈选型理由、架构设计说明（Mermaid）与目录结构 |
+| 安装部署 | `INSTALL.md` | 环境依赖清单、本地安装、插件配置、多环境方案、验证矩阵、升级回滚 |
+| FAQ | `FAQ.md` | 账户/交易/部署常见问题 + 症状→原因→处置故障排除表 |
+| 优化建议 | `OPTIMIZATION.md` | 代码/架构/性能/UX 评估、8 条标准化建议、未来展望 |
+| 接口契约 | `specs/api/spec.md` + `specs/api/openapi.yaml` | 24 端点表 + OpenAPI 3.0.3 机器契约（参数/返回/错误码/示例） |
 | 架构设计 | `specs/architecture/spec.md` | 技术栈、分层结构、模块边界、数据流、安全与性能概览 |
 | 后端插件 | `specs/backend/spec.md` | 插件目录、REST 路由、24 端点契约、鉴权与订单支付现状、部署 |
 | 数据模型 | `specs/data/spec.md` | DTO 字段、订单状态机（0–5）、分页包络、映射规则 |
@@ -92,7 +103,7 @@ docs/
 
 | 文档 | 内容 |
 |------|------|
-| `tasks.md` | 仅未完成任务：12 项（状态、最小交付物、依赖）、执行顺序、上线门禁与维护约定 |
+| `tasks.md` | 仅未完成任务：23 项（优先级、状态、最小交付物、依赖、责任人、计划完成时间）、执行顺序、上线门禁与维护约定 |
 | `tasks-done.md` | 已完成任务的完成日期、交付物、实现要点、验收结论，以及历次更新说明与 2026-11-04 评估快照 |
 | `wordpress-plugin/DEVELOPMENT_PLAN.md` | WordPress 插件开发计划 |
 
@@ -148,6 +159,7 @@ docs/
 
 | 版本 | 更新日期 | 更新内容 | 作者 |
 |------|----------|----------|------|
+| 2.2.0 | 2026-11-25 | 六模块文档体系标准化：新增 INSTALL / FAQ / OPTIMIZATION / openapi.yaml，项目概述补背景/目标/选型/架构图，功能与用户指南补 Mermaid 流程图；tasks.md 增加责任人与计划完成时间并登记 11 项新任务 | Sut |
 | 2.1.0 | 2026-11-07 | 对齐 3.5.16 / 插件 0.7.1：活动任务改为 12 项未完成清单，规范要点描述同步（api 24 端点、features 未实现能力清单） | Sut |
 | 2.0.0 | 2026-11-04 | 重建索引：补齐 11 份 spec 与 AGENTS/GLOSSARY/screenshot 目录，移除已废弃的 OpenSpec 引用，统一术语与维护规则 | Sut |
 | 1.0.0 | 2025-12-26 | 初始版本，创建完整的规范文档体系 | Sut |

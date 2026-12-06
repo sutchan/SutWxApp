@@ -9,7 +9,7 @@
 
 ## 目录
 
-1. 概述
+1. 概述（含业务流程图与关键逻辑）
 2. 内容与商品
 3. 用户与登录
 4. 购物车与订单
@@ -41,6 +41,63 @@
 | 多语言 | 简体中文 / 英文运行时词条与语言切换 | `locales/*.json`、`utils/i18n.js` |
 
 > **未在表中的能力**（积分、社交、评价、优惠券、消息通知、收藏接口等）当前**未实现**，见第 9 节，不作为验收范围。
+
+### 1.2 业务流程图与关键逻辑
+
+**下单与支付主流程**（对应 `services/cartService.js` → `services/orderService.js` → `services/payService.js`）：
+
+```mermaid
+flowchart TD
+    A[购物车勾选商品] --> B[订单确认页选择本地地址]
+    B --> C[POST /api/order/create<br/>clientRequestId 10 秒幂等]
+    C -->|库存/可购性校验失败| B
+    C --> D[状态1 待付款]
+    D --> E[POST /api/pay/prepay]
+    E --> F[wx.requestPayment 收银台]
+    F -->|成功| G[状态2 待发货]
+    F -->|通知丢失| H[/api/pay/query 查单<br/>WP-Cron 5 分钟兜底]
+    H --> G
+    D --> I[POST /api/order/cancel]
+    I --> J[状态0 已取消]
+    G --> K[POST /api/order/ship]
+    K --> L[状态3 待收货]
+    L --> M[POST /api/order/confirm]
+    M --> N[状态4 已完成]
+    G --> O[退款回调]
+    O --> P[状态5 已退款]
+```
+
+**登录与请求鉴权链路**（`authService.js` + `utils/request-auth.js`）：
+
+```mermaid
+sequenceDiagram
+    participant U as 用户/小程序
+    participant W as 微信
+    participant P as 插件 /api/auth
+    U->>W: wx.login 获取 code
+    U->>P: POST /auth/login {code}
+    P->>W: code2session
+    P-->>U: access(2h) + refresh(30d)
+    U->>P: 业务请求 Bearer access
+    alt 401 令牌过期
+        P-->>U: 401
+        U->>P: POST /auth/refresh-token（单飞）
+        P-->>U: 新 access
+        U->>P: 重放原请求
+    else 刷新失败/黑名单
+        U->>U: 清空登录态并重新 wx.login
+    end
+```
+
+**关键逻辑说明**：
+
+| 逻辑 | 实现位置 | 约束 |
+|------|---------|------|
+| 订单归属校验 | 插件 `class-rest-orders.php` 按 openid 过滤 | 越权返回 403 |
+| 支付幂等 | `class-pay-order-sync.php::apply_paid()` | 仅 1/挂起/失败 → 2，终态不回退；金额须一致 |
+| 掉单兜底 | `class-pay-cron.php` 每 5 分钟批 20 | notify 丢失不重复扣款 |
+| 请求缓存 | `request-config.js` LRU 50 条/300s，队列并发 5 | 写操作不缓存 |
+| 401 处理 | `utils/request-auth.js` 单飞刷新 | 刷新失败才登出 |
 
 ## 2. 内容与商品
 

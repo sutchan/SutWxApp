@@ -1,0 +1,720 @@
+openapi: 3.0.3
+info:
+  title: 苏铁微信小程序 REST API
+  version: 0.7.1
+  description: |
+    WordPress 插件 sutwx-app-api 对外契约，命名空间 sutwx/v1。
+    小程序通过 /api/* 访问（add_rewrite_rule 重写），亦可直连 /wp-json/sutwx/v1。
+    共 24 个端点；统一响应包络 {code,message,data,timestamp,requestId}，错误由 WP_Error 承载。
+  contact:
+    name: Sut
+    url: https://github.com/sutchan/SutWxApp
+servers:
+  - url: https://staging-api.sutchan.com/api
+    description: staging（小程序 develop / trial）
+  - url: https://api.sutchan.com/api
+    description: production（小程序 release）
+  - url: https://{host}/wp-json/sutwx/v1
+    description: 备选直连 WP REST 命名空间
+    variables:
+      host:
+        default: example.com
+tags:
+  - name: auth
+    description: 登录与令牌
+  - name: content
+    description: 商品 / 分类 / 文章 / 轮播 / 主题
+  - name: order
+    description: 订单与发货
+  - name: pay
+    description: 支付与退款回调
+  - name: ops
+    description: 健康检查与监控上报
+paths:
+  /auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: 微信登录，code 换取双令牌
+      description: 无密码体系；前端调用 wx.login 获取 code，后端 code2session 建档并签发 JWT。
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code]
+              properties:
+                code: { type: string, description: wx.login 临时凭证 }
+            example: { code: "081abc..." }
+      responses:
+        "200":
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/TokenPair" }
+              example:
+                code: 200
+                message: success
+                data:
+                  accessToken: eyJhbGciOi...
+                  refreshToken: eyJhbGciOi...
+                  expiresIn: 7200
+                  userInfo: { id: 12, nickName: "微信用户" }
+                timestamp: 1764000000000
+                requestId: 6e8f2c1a-...
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+  /auth/refresh-token:
+    post:
+      tags: [auth]
+      operationId: refreshToken
+      summary: 用 refresh token 换发 access token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refreshToken]
+              properties:
+                refreshToken: { type: string }
+      responses:
+        "200":
+          description: 刷新成功，data 为 TokenPair
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuccessEnvelope" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: 登出并将当前 access token 加入 jti 黑名单
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200": { description: 登出成功，data 为 null }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /user/info:
+    get:
+      tags: [auth]
+      operationId: getUserInfo
+      summary: 当前用户资料
+      description: points / memberLevel 为 DTO 占位字段，不代表积分或会员体系已实现。
+      security: [{ BearerAuth: [] }]
+      responses:
+        "200":
+          description: 用户资料
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/UserDTO" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /theme:
+    get:
+      tags: [content]
+      operationId: getTheme
+      summary: 小程序主题配置（5 套预设 + 自定义主色/浅色/深色）
+      security: []
+      responses:
+        "200":
+          description: 主题配置
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/ThemeDTO" }
+  /product/list:
+    get:
+      tags: [content]
+      operationId: listProducts
+      summary: 商品分页列表
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - { name: categoryId, in: query, schema: { type: integer }, description: 分类过滤 }
+        - { name: keyword, in: query, schema: { type: string, maxLength: 64 }, description: 关键词（trim） }
+      responses:
+        "200":
+          description: 商品分页
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/ProductPage" }
+              example:
+                code: 200
+                message: success
+                data:
+                  list:
+                    - id: 101
+                      name: 苏铁笔记本
+                      price: "29.00"
+                      originPrice: "39.00"
+                      cover: https://cdn.example.com/p101.png
+                      stockStatus: instock
+                  total: 42
+                  page: 1
+                  pageSize: 20
+        "400": { $ref: "#/components/responses/BadRequest" }
+  /product/detail:
+    get:
+      tags: [content]
+      operationId: getProduct
+      summary: 商品详情
+      security: []
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: integer }, description: 商品 ID }
+      responses:
+        "200":
+          description: 商品 DTO（22 字段，含 specs / images / stock / permalink）
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/ProductDTO" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /category/list:
+    get:
+      tags: [content]
+      operationId: listCategories
+      summary: 商品分类列表
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: 分类分页
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/CategoryPage" }
+  /category/detail:
+    get:
+      tags: [content]
+      operationId: getCategory
+      summary: 分类详情
+      security: []
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: 分类 DTO }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /post/list:
+    get:
+      tags: [content]
+      operationId: listPosts
+      summary: 文章分页列表
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - { name: keyword, in: query, schema: { type: string, maxLength: 64 } }
+      responses:
+        "200":
+          description: 文章分页
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/PostPage" }
+  /post/detail:
+    get:
+      tags: [content]
+      operationId: getPost
+      summary: 文章详情（正文经白名单清洗后用 rich-text 渲染）
+      security: []
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: 文章 DTO（9 字段） }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /banner/list:
+    get:
+      tags: [content]
+      operationId: listBanners
+      summary: 运营轮播位（后台可配置）
+      security: []
+      responses:
+        "200": { description: data.list 为轮播项数组 }
+  /order/list:
+    get:
+      tags: [order]
+      operationId: listOrders
+      summary: 本人订单分页列表
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - { name: status, in: query, schema: { type: integer, minimum: 0, maximum: 5 }, description: 状态码过滤 }
+      responses:
+        "200":
+          description: 订单分页（仅本人，按 openid 归属校验）
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/OrderPage" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /order/detail:
+    get:
+      tags: [order]
+      operationId: getOrder
+      summary: 本人订单详情
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: id, in: query, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: 订单 DTO
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data: { $ref: "#/components/schemas/OrderDTO" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /order/create:
+    post:
+      tags: [order]
+      operationId: createOrder
+      summary: 创建订单（10 秒幂等短锁）
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [items, addressId, clientRequestId]
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+                    required: [productId, quantity]
+                    properties:
+                      productId: { type: integer }
+                      quantity: { type: integer, minimum: 1 }
+                addressId: { type: integer, description: 本地地址记录 ID（地址存于本机） }
+                clientRequestId: { type: string, description: 客户端幂等键，10 秒窗口 }
+                remark: { type: string, maxLength: 200 }
+            example:
+              items: [{ productId: 101, quantity: 2 }]
+              addressId: 1
+              clientRequestId: 8c7bf1d0-...
+      responses:
+        "200":
+          description: 订单创建成功，data 含 id / orderNo / status=1 / total
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SuccessEnvelope" }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /order/cancel:
+    post:
+      tags: [order]
+      operationId: cancelOrder
+      summary: 取消订单；已支付订单触发整单退款
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: { type: integer }
+      responses:
+        "200": { description: 取消成功 }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /order/confirm:
+    post:
+      tags: [order]
+      operationId: confirmOrder
+      summary: 确认收货（状态 3 → 4）
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id]
+              properties:
+                id: { type: integer }
+      responses:
+        "200": { description: 确认成功 }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /order/ship:
+    post:
+      tags: [order]
+      operationId: shipOrder
+      summary: 商家发货（需 manage_woocommerce 权限）
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [id, trackingNo]
+              properties:
+                id: { type: integer }
+                trackingNo: { type: string }
+      responses:
+        "200": { description: 发货成功（状态 2 → 3） }
+        "403": { $ref: "#/components/responses/Forbidden" }
+  /pay/prepay:
+    post:
+      tags: [pay]
+      operationId: prepay
+      summary: 发起 JSAPI 预支付，返回 wx.requestPayment 参数
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderId]
+              properties:
+                orderId: { type: integer }
+      responses:
+        "200":
+          description: 预支付参数
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          appId: { type: string }
+                          timeStamp: { type: string }
+                          nonceStr: { type: string }
+                          package: { type: string }
+                          signType: { type: string, example: RSA }
+                          paySign: { type: string }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+  /pay/query:
+    post:
+      tags: [pay]
+      operationId: queryPay
+      summary: 主动查单并同步支付状态（掉单兜底手动触发）
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [orderId]
+              properties:
+                orderId: { type: integer }
+      responses:
+        "200": { description: data 含 paid / status / transactionId }
+  /pay/notify:
+    post:
+      tags: [pay]
+      operationId: payNotify
+      summary: 微信支付结果通知（平台证书验签 + 金额校验 + 幂等）
+      description: 免鉴权但必须验签；验签失败返回 {code:"FAIL"} 且不落库，微信侧重试。重复通知仅允许待付款/挂起/失败 → 待发货，终态不回退。
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              description: 微信支付 V3 通知体（含 resource.ciphertext / nonce / associated_data，需解密）
+      responses:
+        "200": { description: 成功返回 {code:"SUCCESS"}；失败返回 {code:"FAIL"} }
+  /pay/refund-notify:
+    post:
+      tags: [pay]
+      operationId: refundNotify
+      summary: 微信退款结果通知（按 out_refund_no 落状态 5）
+      security: []
+      responses:
+        "200": { description: 成功 {code:"SUCCESS"} / 失败 {code:"FAIL"} }
+  /health:
+    get:
+      tags: [ops]
+      operationId: health
+      summary: 健康检查（外部拨测每 5 分钟）
+      security: []
+      responses:
+        "200":
+          description: 健康状态
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/SuccessEnvelope"
+                  - type: object
+                    properties:
+                      data:
+                        type: object
+                        properties:
+                          version: { type: string, example: "0.7.1" }
+                          php: { type: string }
+                          wcActive: { type: boolean }
+                          payConfigured: { type: boolean }
+              example:
+                code: 200
+                message: success
+                data: { version: "0.7.1", php: "8.3.0", wcActive: true, payConfigured: true }
+                timestamp: 1764000000000
+                requestId: 0b1a...
+  /monitor/data:
+    post:
+      tags: [ops]
+      operationId: reportMonitor
+      summary: 客户端监控批量上报（≤20 条，字段白名单与长度校验，限频 10 次/分钟）
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [data]
+              properties:
+                data:
+                  type: array
+                  maxItems: 20
+                  items: { $ref: "#/components/schemas/MonitorEvent" }
+            example:
+              data:
+                - { type: api, route: "/api/product/list", duration: 120, status: 200, ts: 1764000000000 }
+      responses:
+        "200": { description: 接收成功，data 含 accepted 数量 }
+        "400": { $ref: "#/components/responses/BadRequest" }
+        "429": { $ref: "#/components/responses/TooManyRequests" }
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: access token（2 小时）；refresh token 30 天，用于 /auth/refresh-token
+  parameters:
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+      description: 页码，从 1 起
+    PageSize:
+      name: pageSize
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+      description: 每页条数，上限 50
+  responses:
+    BadRequest:
+      description: 参数错误（400）
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+          example: { code: sutwx_error, message: "参数错误：缺少 productId", data: { status: 400 } }
+    Unauthorized:
+      description: 未认证或令牌失效（401）
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    Forbidden:
+      description: 无权限或资源非本人（403）
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    NotFound:
+      description: 资源不存在（404）
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    TooManyRequests:
+      description: 触发限频（429），响应头含 X-RateLimit-Limit / Remaining / Reset
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+  schemas:
+    SuccessEnvelope:
+      type: object
+      required: [code, message, data]
+      properties:
+        code: { type: integer, example: 200 }
+        message: { type: string, example: success }
+        data: { description: 业务数据，类型由端点定义 }
+        timestamp: { type: integer, format: int64, description: 毫秒时间戳 }
+        requestId: { type: string, description: 请求追踪 ID }
+    ErrorEnvelope:
+      type: object
+      required: [code, message, data]
+      properties:
+        code: { type: string, example: sutwx_error }
+        message: { type: string }
+        data:
+          type: object
+          properties:
+            status: { type: integer, enum: [400, 401, 403, 404, 429, 500, 502, 503] }
+    TokenPair:
+      type: object
+      properties:
+        accessToken: { type: string }
+        refreshToken: { type: string }
+        expiresIn: { type: integer, example: 7200 }
+        userInfo: { $ref: "#/components/schemas/UserDTO" }
+    UserDTO:
+      type: object
+      properties:
+        id: { type: integer }
+        openid: { type: string, description: 仅用于归属校验 }
+        nickName: { type: string }
+        avatarUrl: { type: string }
+        points: { type: integer, description: 占位字段，无积分模块 }
+        memberLevel: { type: integer, description: 占位字段 }
+        orderStats: { type: object }
+    ThemeDTO:
+      type: object
+      properties:
+        presetId: { type: string, example: sut-green }
+        primaryColor: { type: string, example: "#2a9d8f" }
+        lightColor: { type: string }
+        darkColor: { type: string }
+        custom: { type: boolean }
+    ProductDTO:
+      type: object
+      description: 22 字段，与 map-product.php / models/product.js 由 check:contract 校验
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        price: { type: string }
+        originPrice: { type: string }
+        cover: { type: string }
+        images: { type: array, items: { type: string } }
+        categoryId: { type: integer }
+        stock: { type: integer }
+        stockStatus: { type: string, enum: [instock, outofstock, onbackorder] }
+        specs: { type: array, items: { type: object } }
+        type: { type: string }
+        desc: { type: string }
+        description: { type: string }
+        permalink: { type: string }
+        onSale: { type: boolean }
+        featured: { type: boolean }
+        isFavorite: { type: boolean, description: 占位字段，无收藏模块 }
+        rating: { type: number, description: 占位字段 }
+        reviewCount: { type: integer, description: 占位字段 }
+    ProductPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          properties:
+            list: { type: array, items: { $ref: "#/components/schemas/ProductDTO" } }
+    CategoryDTO:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+        parentId: { type: integer }
+        cover: { type: string }
+        description: { type: string }
+        count: { type: integer }
+        sort: { type: integer }
+    CategoryPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          properties:
+            list: { type: array, items: { $ref: "#/components/schemas/CategoryDTO" } }
+    PostDTO:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        excerpt: { type: string }
+        content: { type: string, description: 已按白名单清洗后交给 rich-text }
+        cover: { type: string }
+        date: { type: string, format: date-time }
+        author: { type: string }
+        category: { type: string }
+        permalink: { type: string }
+    PostPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          properties:
+            list: { type: array, items: { $ref: "#/components/schemas/PostDTO" } }
+    PageMeta:
+      type: object
+      properties:
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+    OrderDTO:
+      type: object
+      properties:
+        id: { type: integer }
+        orderNo: { type: string }
+        status: { type: integer, enum: [0, 1, 2, 3, 4, 5], description: "0取消/1待付款/2待发货/3待收货/4完成/5退款" }
+        total: { type: string }
+        paidAmount: { type: string }
+        items: { type: array, items: { type: object } }
+        addressSnapshot: { type: object }
+        createdAt: { type: string, format: date-time }
+    OrderPage:
+      allOf:
+        - $ref: "#/components/schemas/PageMeta"
+        - type: object
+          properties:
+            list: { type: array, items: { $ref: "#/components/schemas/OrderDTO" } }
+    MonitorEvent:
+      type: object
+      description: 字段白名单校验；不得含 openid / 手机号等直接标识符
+      properties:
+        type: { type: string, enum: [api, fps, memory, page, error, behavior] }
+        route: { type: string, maxLength: 200 }
+        duration: { type: integer }
+        status: { type: integer }
+        ts: { type: integer, format: int64 }
+

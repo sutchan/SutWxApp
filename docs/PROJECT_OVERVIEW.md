@@ -1,6 +1,20 @@
 # 苏铁 SutWxApp - 微信小程序 × WordPress 电商桥接方案 项目概览
 
-> 本文档为项目的高层概览。详细的规范（架构、数据、开发、设计、运维、测试）见 [`specs/`](specs/)。
+> **文档版本**: v2.1.0
+> **更新时间**: 2026-11-25 (UTC+8)
+> **对齐版本**: 小程序 `3.5.20` · WordPress 插件 `0.7.1`
+> **定位**: 项目高层概览（背景/目标/技术栈选型/架构设计）；详细规范见 [`specs/`](specs/)，安装部署见 [`INSTALL.md`](./INSTALL.md)
+
+## 目录
+
+1. [项目简介](#项目简介)
+2. [背景与目标](#背景与目标)
+3. [技术栈与选型理由](#技术栈)
+4. [架构设计说明](#架构设计说明)
+5. [项目结构](#项目结构)
+6. [核心功能模块](#核心功能模块)
+7. [开发规范与配置](#开发规范)
+8. [版本历史与相关链接](#版本历史)
 
 ## 项目简介
 
@@ -11,15 +25,26 @@
 
 > 微信小程序为纯前端应用，使用 JavaScript 开发；WordPress 插件 `sutwx-app-api` 为后端 PHP 代码，需部署在 WordPress 站点运行。本仓库同时包含两端源码，不含 WP 运行时与数据库。后端规范见 [`specs/backend/spec.md`](specs/backend/spec.md)，开发计划见 [`docs/wordpress-plugin/DEVELOPMENT_PLAN.md`](wordpress-plugin/DEVELOPMENT_PLAN.md)。
 
+## 背景与目标
+
+**背景**：WordPress 站点已有商品（WooCommerce）与文章内容，但缺少微信侧的原生购物体验。项目以「复用站点数据、不迁移后端」为前提，用插件把 WP/WC 数据映射为 DTO，经 REST 提供给小程序，避免重复建设商品与订单系统。
+
+**目标**：
+
+- 在微信内提供「浏览 → 搜索 → 加购 → 下单 → 微信支付 → 订单跟踪 → 售后退款」闭环体验；
+- 内容（文章/主题/轮播）可由 WP 后台运营，无需发版；
+- 前后端契约清晰、可自动巡检，质量门禁覆盖提交与发布；
+- 满足微信小程序审核规范（隐私授权、合规域名、支付资质）与可观测要求。
+
 ## 技术栈
 
 ### 前端技术栈
 - 微信小程序原生框架（WXML / WXSS / JS）
-- JavaScript（ES6+），不使用 TypeScript
-- Apple 极简设计（全局 CSS 变量设计系统，见 `app.wxss`）
-- 状态管理：`utils/store.js` + `wx.setStorageSync`
-- 网络请求：`wx.request` + `utils/request.js`（拦截器 / 重试 / LRU 缓存 / 取消 / 并发队列）
-- 多语言：gettext 风格 `.po` / `.pot`（见 `locales/`）
+- JavaScript（ES6+），不使用 TypeScript：原生框架零编译链，降低工具链与兼容性成本
+- Apple 极简设计：令牌单一事实来源为 `styles/tokens.wxss`（`app.wxss` 仅 `@import` 汇聚）
+- 状态管理：`utils/store.js` + `wx.setStorageSync`（轻量、无需引入框架）
+- 网络请求：`wx.request` + `utils/request.js`（拦截器 / 重试 / LRU 缓存 50 条/300s / 取消 / 并发队列 5）
+- 多语言：运行时 JSON 词条 `locales/zh-CN.json` / `en-US.json`；`.po` / `.pot` 仅为翻译模板
 - 开发工具：微信开发者工具、VS Code
 
 ### 后端技术栈（WordPress 插件 sutwx-app-api）
@@ -27,8 +52,35 @@
 - 注册 REST 命名空间 `sutwx/v1`，以 `/api/*` 重写桥接 WP REST API（备选直连 `wp-json/sutwx/v1`）
 - 鉴权：`wx.login → JWT` 双 Token（access / refresh）刷新与吊销、Bearer 中间件、IP 限频
 - 数据：WooCommerce（商品 / 分类 / 订单 / 支付）、WP 核心（文章 / 分类）；Transients 缓存（内容变更精准失效）
-- 小程序通过 `services/*` 调用这些接口，基地址见 `app.js` 的 `globalData.baseUrl`；内容端点（商品/分类/文章/主题）免登录，鉴权/订单/支付端点使用 `Authorization: Bearer <token>`（本地存储键 `TOKEN`）
-- 商品与文章数据源可经 `globalData.productSource` 在 `mock` / `woocommerce` 间切换
+- 小程序通过 `services/*` 调用接口，基地址由 `utils/env.js` 按 develop/trial/release 注入（不再硬编码 `globalData.baseUrl`）；内容端点免登录，订单/支付端点用 `Authorization: Bearer <token>`
+- 商品数据源可经 `services/dataSource.js` 在 `mock` / `woocommerce` 间切换
+
+## 架构设计说明
+
+```mermaid
+flowchart TB
+    subgraph 微信侧
+        UI[pages 视图层<br/>9 主包页 + 5 分包页]
+        SVC[services 服务层<br/>鉴权/商品/订单/支付/主题]
+        UTIL[utils 基础设施<br/>request/auth/monitor/i18n/env]
+        MODEL[models DTO 映射层]
+        UI --> SVC --> UTIL
+        SVC --> MODEL
+    end
+    subgraph 站点侧
+        API[sutwx-app-api 插件<br/>sutwx/v1 命名空间 + /api/* 重写]
+        MAP[mappings DTO 映射 + Transients 缓存]
+        SEC[Auth Guard / Rate Limit / 日志 / 支付验签]
+        DATA[(WordPress + WooCommerce<br/>文章/商品/分类/订单)]
+        API --> MAP --> DATA
+        API --> SEC
+    end
+    UTIL -->|HTTPS REST + JWT| API
+```
+
+- **分层边界**：视图层只渲染与交互，服务层编排请求，模型层做 DTO 兜底映射，utils 不含业务语义；插件侧路由/映射/鉴权/支付各自归类，加载清单 `includes/class-modules.php` 顺序敏感。
+- **数据流**：WC/WP 数据 → 插件 `mappings/map-*.php` → `{code,message,data,...}` 包络 → 小程序 `unwrap()` → `models/*.js` → 页面。写操作按 openid 归属校验，支付回调独立验签链路。
+- **部署边界**：小程序包与插件 zip 分别发布；站点运行时与数据库不在本仓库。详见 [架构规范](./specs/architecture/spec.md) 与 [安装部署](./INSTALL.md)。
 - 后端插件规范见 [`specs/backend/spec.md`](specs/backend/spec.md)，开发计划见 [`docs/wordpress-plugin/DEVELOPMENT_PLAN.md`](wordpress-plugin/DEVELOPMENT_PLAN.md)
 
 ## 项目结构
@@ -76,9 +128,10 @@ SutWxApp/
 │   ├── store.js            # 轻量状态管理
 │   └── compress-images.js  # 图片压缩工具
 └── locales/                # 多语言文件
+    ├── zh-CN.json / en-US.json  # 运行时词条（i18n.js 加载）
     ├── sut-wechat-mini.pot     # 翻译模板
-    ├── sut-wechat-mini-zh_CN.po # 中文翻译
-    └── sut-wechat-mini-en_US.po # 英文翻译
+    ├── sut-wechat-mini-zh_CN.po # 中文翻译（模板）
+    └── sut-wechat-mini-en_US.po # 英文翻译（模板）
 ```
 
 ## 核心功能模块
@@ -98,7 +151,7 @@ SutWxApp/
 - 商品信息展示
 - 规格选择
 - 加入购物车
-- 商品收藏
+- 规格选择 / 库存校验（收藏功能未实现）
 
 ### 4. 购物车模块（pages/cart）
 - 商品列表展示
@@ -154,7 +207,7 @@ SutWxApp/
 - fix/xxx：缺陷修复分支；hotfix/xxx：紧急生产修复
 
 ### 提交规范
-遵循 Conventional Commits：`type: 描述`，类型含 feat / fix / docs / refactor / style / test / chore / perf 等。详见仓库根 [`README.md`](../README.md) 与相关规范。
+遵循 Conventional Commits：`<type>(<scope>): <描述>`（scope 必填），详见 `specs/development/spec.md`。详见仓库根 [`README.md`](../README.md) 与相关规范。
 
 ## 项目配置
 
@@ -169,7 +222,7 @@ SutWxApp/
 1. 打开微信开发者工具
 2. 导入仓库根下的 `SutWxApp/` 目录
 3. 配置 AppID（或使用测试号）
-4. 在 `app.js` 的 `globalData.baseUrl` 配置后端地址
+4. 在 `utils/env.js` 中确认 develop/trial/release 环境映射（无需硬编码域名）
 5. 点击「编译」运行，可「预览」真机调试
 
 ### 主要命令
@@ -179,6 +232,9 @@ SutWxApp/
 ```
 
 ## 版本历史
+
+### v2.1.0（2026-11-25）
+- 补齐背景/目标/技术栈选型理由/架构设计说明与 Mermaid 架构图；修正 baseUrl、i18n、令牌文件与「商品收藏」等失真描述
 
 ### 2026-09-13（文档）
 - 新增后端插件规范 `specs/backend/spec.md` 与开发计划 `docs/wordpress-plugin/DEVELOPMENT_PLAN.md`（初期为 v1 只读 MVP 规划；当前已实现 wx.login→JWT、订单与微信支付 V3）

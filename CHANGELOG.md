@@ -6,6 +6,22 @@
 
 暂无未发布变更；已发布内容见下方版本条目。
 
+## [3.5.20] - 2026-11-25
+
+### Added（文档体系标准化，DOC-001 登记）
+
+- **新增 `docs/INSTALL.md`**：环境依赖清单、本地开发环境安装、WordPress 插件部署与配置（常量表 + 只读锁定说明）、多环境方案（`utils/env.js` develop/trial/release 映射）、验证矩阵、升级与回滚。
+- **新增 `docs/FAQ.md`**：通用与账户（静默登录、双令牌、多语言、主题下发）、商品/订单/支付（本地购物车、订单状态机 0–5、掉单兜底、未实现能力）、安装部署配置问答，以及症状→原因→处置故障排除表。
+- **新增 `docs/OPTIMIZATION.md`**：代码/架构/性能/UX 评估与 8 条标准化优化建议（OPT-001~007，含问题/方案/预期/优先级）。
+- **新增 `docs/specs/api/openapi.yaml`**：OpenAPI 3.0.3 机器契约，覆盖 24 端点参数/DTO/错误码/示例（DOC-002 契约校验待 staging 联调）。
+- `docs/PROJECT_OVERVIEW.md` 补项目背景、目标、技术栈选型理由与 Mermaid 架构图；`docs/项目概述.md` 归并为历史兼容入口。
+- `specs/features/spec.md`、`specs/user-guide/spec.md` 补 Mermaid 业务流程图（DOC-003 真机复核待做）。
+- `docs/tasks.md` 登记 4 项文档完善任务（DOC-001~004）与 7 项优化建议（OPT-001~007），全表补责任人与计划完成时间。
+
+### Changed
+
+- 版本同步 3.5.19 → 3.5.20（两个 `package.json`、`package-lock.json`、`app.js`、README 徽章、`docs/README.md` 与 INSTALL/FAQ 对齐版本、`docs/tasks.md`；插件保持 0.7.1）。
+
 ## [3.5.19] - 2026-11-23
 
 ### Added

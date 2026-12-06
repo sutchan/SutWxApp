@@ -39,7 +39,7 @@
 | `sutwx-app-api/includes/` | 插件类与 trait | `class-*.php`；按职责子目录 `auth/`、`cache/`、`order/`、`pay/`、`rate-limit/`、`rest/`、`mappings/` |
 | `sutwx-app-api/tests/` | PHP 单测（8 套件） | `run-*-tests.php`，独立运行不依赖 WordPress |
 | `prototype/` | 单文件交互原型 | 浏览器直接打开即可交互；`build.js` 由其生成根目录站点文件 |
-| `docs/` | 规范与任务文档 | 索引见 `docs/README.md` |
+| `docs/` | 规范与任务文档 | 索引见 `docs/README.md`；六模块入口：`PROJECT_OVERVIEW.md`（概述/架构）、`INSTALL.md`（部署）、`specs/features/spec.md`（功能流程图）、`specs/api/openapi.yaml`（OpenAPI）、`specs/user-guide/spec.md`（操作流程图）、`FAQ.md`（问答/排障）、`OPTIMIZATION.md`（优化建议） |
 | `scripts/` | 仓库级脚本 | `changelog-section.js`（发布说明抽取） |
 | `.tmp/` | 临时与草稿文件（已忽略） | 一次性脚本、分析产物、备份、截图只允许放这里；任务结束即清理，严禁散落根目录 |
 
